@@ -8,3 +8,15 @@ tasks:
     cmds:
       - pre-commit autoupdate
       - pre-commit install
+
+  run-dev:
+    env:
+      ENV: development
+    cmds:
+      - uv run main.py
+
+  run-prod:
+    env:
+      ENV: production
+    cmds:
+      - uv run main.py
