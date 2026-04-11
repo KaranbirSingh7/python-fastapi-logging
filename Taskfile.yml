@@ -1,0 +1,10 @@
+version: 3
+
+tasks:
+  default:
+    deps:
+      - precommit.hooks
+  precommit.hooks:
+    cmds:
+      - pre-commit autoupdate
+      - pre-commit install
