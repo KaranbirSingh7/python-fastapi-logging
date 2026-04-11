@@ -4,7 +4,7 @@ import os
 import time
 from loguru import logger
 from logging_config import configure_logging
-
+from utils.helper import make_api_call
 
 ENV = os.getenv("ENV", "development")
 configure_logging(ENV)
@@ -46,6 +46,14 @@ async def read_item(item_id: int, q: str = None):
         extra={"item_id": item_id, "query": q, "idk": "random_string"},
     )
     return {"item_id": item_id, "q": q}
+
+
+@app.get("/health")
+async def health():
+    logger.info("Health check endpoint accessed")
+    # make api call to github.com
+    r = make_api_call("https://api.github.com")
+    return {"status": "ok"}
 
 
 if __name__ == "__main__":
