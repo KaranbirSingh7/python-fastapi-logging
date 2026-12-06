@@ -1,36 +1,40 @@
-from fastapi import FastAPI
-import uvicorn
 import os
 import time
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from loguru import logger
+import uvicorn
+
 from logging_config import configure_logging
 from utils.helper import make_api_call
 
 ENV = os.getenv("ENV", "development")
 configure_logging(ENV)
 
-
 app = FastAPI()
 
 
 @app.middleware("http")
-async def log_request_latency(request, call_next):
+async def log_request_latency(request: Request, call_next):
     start = time.monotonic()
-    response = await call_next(request)
-    latency_ms = round((time.monotonic() - start) * 1000, 3)
-
-    logger.info(
-        "HTTP request completed",
-        extra={
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        latency_ms = round((time.monotonic() - start) * 1000, 3)
+        extra = {
             "method": request.method,
             "path": request.url.path,
-            "query": request.url.query,
-            "status_code": response.status_code,
+            "status_code": status_code,
             "latency_ms": latency_ms,
-        },
-    )
+        }
+        if request.url.query:
+            extra["query"] = request.url.query
 
-    return response
+        logger.info("HTTP request completed", extra=extra)
 
 
 @app.get("/")
@@ -40,28 +44,33 @@ async def root():
 
 
 @app.get("/items/{item_id}")
-async def read_item(item_id: int, q: str = None):
-    logger.info(
-        f"Item endpoint accessed",
-        extra={"item_id": item_id, "query": q, "idk": "random_string"},
-    )
+async def read_item(item_id: int, q: str | None = None):
+    extra: dict[str, int | str] = {"item_id": item_id}
+    if q is not None:
+        extra["query"] = q
+    logger.info("Item endpoint accessed", extra=extra)
     return {"item_id": item_id, "q": q}
 
 
 @app.get("/health")
 async def health():
     logger.info("Health check endpoint accessed")
-    # make api call to github.com
-    r = make_api_call("https://api.github.com")
+    data = await make_api_call("https://api.github.com")
+    if data is None:
+        return JSONResponse(status_code=503, content={"status": "degraded"})
     return {"status": "ok"}
 
 
 if __name__ == "__main__":
+    is_dev = ENV != "production"
+    host = os.getenv("HOST", "127.0.0.1" if is_dev else "0.0.0.0")
+    port = int(os.getenv("PORT", "8000"))
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True,
+        host=host,
+        port=port,
+        reload=is_dev,
         workers=1,
         access_log=False,
+        log_config=None,
     )

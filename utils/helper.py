@@ -1,23 +1,22 @@
-import requests
-
+import httpx
 from loguru import logger
 
 
-# make sample call to some API
-def make_api_call(url):
+async def make_api_call(url: str, timeout: float = 5.0):
+    """Fetch JSON from an external URL with an explicit timeout."""
     try:
-        response = requests.get(url)
-        response.raise_for_status()  # Check if the request was successful
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.get(url)
+            response.raise_for_status()
 
         logger.info(
-            f"API call successful",
+            "API call successful",
             extra={"url": url, "status_code": response.status_code},
         )
-
-        return response.json()  # Return the JSON response
-    except requests.exceptions.RequestException as e:
+        return response.json()
+    except httpx.HTTPError as exc:
         logger.error(
-            f"API call failed",
-            extra={"url": url, "error": str(e)},
+            "API call failed",
+            extra={"url": url, "error": str(exc)},
         )
         return None
