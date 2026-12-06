@@ -20,3 +20,7 @@ tasks:
       ENV: production
     cmds:
       - uv run main.py
+
+  test:
+    cmds:
+      - uv run pytest -v
